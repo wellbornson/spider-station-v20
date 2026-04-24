@@ -314,6 +314,40 @@ const styles = `
     text-transform: uppercase; line-height: 1; white-space: nowrap;
     font-family: system-ui, -apple-system, sans-serif;
   }
+  
+  /* ── Live Score (Hisab) Special Styling ────────────────────────────── */
+  .live-score-btn {
+    border-radius: 0 !important;
+    animation: live-score-pulse 2s infinite ease-in-out;
+    background: rgba(0, 242, 255, 0.05) !important;
+    border-right: 1px solid rgba(0, 242, 255, 0.2) !important;
+    overflow: hidden;
+  }
+  .live-score-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 50%; height: 100%;
+    background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent);
+    transform: skewX(-25deg);
+    transition: 0s;
+  }
+  .live-score-btn:hover::before {
+    left: 150%;
+    transition: 0.6s ease-in-out;
+  }
+  .live-score-btn:hover {
+    transform: translateY(-2px) scale(1.08) !important;
+    background: rgba(0, 242, 255, 0.15) !important;
+    box-shadow: 0 0 20px rgba(0, 242, 255, 0.4) !important;
+  }
+  @keyframes live-score-pulse {
+    0% { transform: scale(1); box-shadow: 0 0 5px rgba(0, 242, 255, 0.2); }
+    50% { transform: scale(1.05); box-shadow: 0 0 15px rgba(0, 242, 255, 0.5); }
+    100% { transform: scale(1); box-shadow: 0 0 5px rgba(0, 242, 255, 0.2); }
+  }
+  /* ─────────────────────────────────────────────────────────────────────── */
+
   /* Active state inset glow bar at bottom */
   .footer-btn.fb-active::after {
     content: ''; position: absolute; bottom: 0; left: 15%; right: 15%;
@@ -449,27 +483,30 @@ export default function ClickDashboard() {
     } catch { return 1.3; }
   });
 
-  const [cabinFontSize, setCabinFontSize] = useState<number>(() => {
+  const [serialSize, setSerialSize] = useState<number>(() => {
     if (typeof window === 'undefined') return 10;
     try {
+      const saved = localStorage.getItem('serialSize');
+      if (saved) return parseInt(saved, 10);
       const raw = localStorage.getItem('CLICK_CAFE_DB_V2');
       const parsed = raw ? JSON.parse(raw) : {};
-      return typeof parsed.cabinFontSize === 'number' ? parsed.cabinFontSize : 10;
+      return typeof parsed.serialSize === 'number' ? parsed.serialSize : 10;
     } catch { return 10; }
   });
 
-  // --- SESSION PERSISTENCE SYNC (RESET ON TAB CLOSE) ---
+  // --- PERSISTENCE SYNC ---
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('serialSize', serialSize.toString());
+      sessionStorage.setItem('serialFontSize', serialSize.toString());
+    }
+  }, [serialSize]);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('globalPageScale', uiScale.toString());
     }
   }, [uiScale]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('serialFontSize', cabinFontSize.toString());
-    }
-  }, [cabinFontSize]);
 
   const [adminPin, setAdminPin] = useState("7860");
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -749,7 +786,7 @@ export default function ClickDashboard() {
     saveDebounceRef.current = setTimeout(() => {
       const dataToSave = {
         masterData: sanitizeMasterData(masterData),
-        blockList, adminPin, themeIndex, uiScale, cabinFontSize, generatorLogs, teaLogs, cafeItems,
+        blockList, adminPin, themeIndex, uiScale, serialSize, generatorLogs, teaLogs, cafeItems,
       };
       // Task 4: push write to browser idle time — zero main-thread blocking
       const doWrite = () => localStorage.setItem('CLICK_CAFE_DB_V2', JSON.stringify(dataToSave));
@@ -762,7 +799,7 @@ export default function ClickDashboard() {
     return () => {
       if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
     };
-  }, [masterData, blockList, adminPin, themeIndex, uiScale, cabinFontSize, generatorLogs, teaLogs, cafeItems, sanitizeMasterData]);
+  }, [masterData, blockList, adminPin, themeIndex, uiScale, serialSize, generatorLogs, teaLogs, cafeItems, sanitizeMasterData]);
 
   // ── Task 2: saveSingleRow — debounced per-row async save ────────────────────
   // Only the modified row's data is written; the rest of localStorage is untouched.
@@ -1888,7 +1925,7 @@ export default function ClickDashboard() {
             ) : (
               availableCabins1to30.map((n) => {
                 // Box size scales with font: padding = 0.5em each side, min-width = 2.2em
-                const boxSize = Math.round(cabinFontSize * 2.2);
+                const boxSize = Math.round(serialSize * 2.2);
                 return (
                   <div key={n} style={{
                     minWidth: boxSize, height: boxSize,
@@ -1896,8 +1933,8 @@ export default function ClickDashboard() {
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     background: '#111111',
                     border: '1px solid #3a3a3a',
-                    borderRadius: Math.max(2, Math.round(cabinFontSize * 0.2)),
-                    fontSize: cabinFontSize, fontWeight: 900,
+                    borderRadius: Math.max(2, Math.round(serialSize * 0.2)),
+                    fontSize: serialSize, fontWeight: 900,
                     fontFamily: 'monospace',
                     color: '#ffffff',
                     lineHeight: 1,
@@ -1910,36 +1947,36 @@ export default function ClickDashboard() {
             {/* Font-size controls — right-aligned */}
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
               <button
-                onClick={() => setCabinFontSize(s => Math.max(8, s - 2))}
-                disabled={cabinFontSize <= 8}
+                onClick={() => setSerialSize(s => Math.max(8, s - 2))}
+                disabled={serialSize <= 8}
                 style={{
                   width: 22, height: 22,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: cabinFontSize <= 8 ? '#1a1a1a' : '#1a1a2e',
-                  border: `1px solid ${cabinFontSize <= 8 ? '#333' : '#2563eb'}`,
+                  background: serialSize <= 8 ? '#1a1a1a' : '#1a1a2e',
+                  border: `1px solid ${serialSize <= 8 ? '#333' : '#2563eb'}`,
                   borderRadius: 4,
-                  color: cabinFontSize <= 8 ? '#444' : '#60a5fa',
+                  color: serialSize <= 8 ? '#444' : '#60a5fa',
                   fontSize: 11, fontWeight: 900,
                   fontFamily: 'monospace',
-                  cursor: cabinFontSize <= 8 ? 'not-allowed' : 'pointer',
+                  cursor: serialSize <= 8 ? 'not-allowed' : 'pointer',
                   lineHeight: 1,
                   userSelect: 'none',
                 }}
                 title="Decrease cabin font size"
               >a-</button>
               <button
-                onClick={() => setCabinFontSize(s => Math.min(32, s + 2))}
-                disabled={cabinFontSize >= 32}
+                onClick={() => setSerialSize(s => Math.min(32, s + 2))}
+                disabled={serialSize >= 32}
                 style={{
                   width: 22, height: 22,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: cabinFontSize >= 32 ? '#1a1a1a' : '#1a1a2e',
-                  border: `1px solid ${cabinFontSize >= 32 ? '#333' : '#2563eb'}`,
+                  background: serialSize >= 32 ? '#1a1a1a' : '#1a1a2e',
+                  border: `1px solid ${serialSize >= 32 ? '#333' : '#2563eb'}`,
                   borderRadius: 4,
-                  color: cabinFontSize >= 32 ? '#444' : '#60a5fa',
+                  color: serialSize >= 32 ? '#444' : '#60a5fa',
                   fontSize: 11, fontWeight: 900,
                   fontFamily: 'monospace',
-                  cursor: cabinFontSize >= 32 ? 'not-allowed' : 'pointer',
+                  cursor: serialSize >= 32 ? 'not-allowed' : 'pointer',
                   lineHeight: 1,
                   userSelect: 'none',
                 }}
@@ -2045,6 +2082,15 @@ export default function ClickDashboard() {
       const pb = (isBEmpty && b.no === firstEmptyNo) ? 0 : (isBEmpty ? 4 : _getRowPriority(b));
 
       if (pa !== pb) return pa - pb;
+
+      // Tier-internal Sort: If both are LIVE/ALERT (P1 or P2), sort by Remaining Time ASC
+      if (pa === 1 || pa === 2) {
+        const remA = getTimeRemainingMinutes(a.timeIn, a.timeOut, a.timeInPeriod || _sp, a.timeOutPeriod || _sp, now);
+        const remB = getTimeRemainingMinutes(b.timeIn, b.timeOut, b.timeInPeriod || _sp, b.timeOutPeriod || _sp, now);
+        // Compare remaining minutes; smallest first (urgent)
+        if (remA !== remB) return remA - remB;
+      }
+
       return a.no - b.no; // stable tie-break by original slot number
     });
     // ─────────────────────────────────────────────────────────────────────────
@@ -3341,14 +3387,14 @@ export default function ClickDashboard() {
         <span className="fb-label">Users</span>
       </button>
 
-      {/* 2 — HISAB */}
-      <Link href="/hisab" prefetch={true} className="footer-btn"
-        style={{ color: '#fbbf24', position: 'relative' }}
-        title="Monthly Accounts"
+      {/* 2 — LIVE SCORE (Previously HISAB) */}
+      <Link href="/hisab" prefetch={true} className="footer-btn live-score-btn"
+        style={{ color: '#00f2ff', position: 'relative' }}
+        title="Live Score & Monthly Accounts"
       >
-        <span className="fb-icon">🧾</span>
-        <span className="fb-label">Hisab</span>
-        {hisabDotActive && <span style={{ position: 'absolute', top: 6, right: 8, width: 6, height: 6, borderRadius: '50%', background: '#34d399', boxShadow: '0 0 6px #34d399' }} />}
+        <span className="fb-icon">📈</span>
+        <span className="fb-label" style={{ fontWeight: 900 }}>Live Score</span>
+        {hisabDotActive && <span style={{ position: 'absolute', top: 4, right: 4, width: 6, height: 6, borderRadius: '50%', background: '#34d399', boxShadow: '0 0 10px #34d399', zIndex: 10 }} />}
       </Link>
 
       {/* 3 — UDHAR */}

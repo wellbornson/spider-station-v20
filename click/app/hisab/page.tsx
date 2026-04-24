@@ -352,7 +352,7 @@ export default function HisabPage() {
             style={{ filter: 'drop-shadow(0 0 8px rgba(0,255,255,0.8))' }}
           />
           <h1 className="text-lg font-black tracking-[0.3em] uppercase text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400">
-            Hisab
+            LIVE SCORE
           </h1>
         </div>
         <div className="flex items-center gap-2">
