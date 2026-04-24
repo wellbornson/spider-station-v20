@@ -2162,6 +2162,17 @@ export default function ClickDashboard() {
         // The warning should continue until timeout is reached, even if the row is frozen
         const showTenMinuteWarning = isTenMinuteWarning;
 
+        // ** CABIN COLOR LOGIC **
+        let cabinColor = '#fbbf24'; // Default amber/gold
+        if (hasName && hasTime && totalSessionMins > 0) {
+          const remPercent = (timeRemainingMinutes / totalSessionMins) * 100;
+          if (remPercent > 70) cabinColor = '#22c55e';        // Full Green
+          else if (remPercent >= 40) cabinColor = '#84cc16';   // Light Green/Lime
+          else if (remPercent >= 15) cabinColor = '#eab308';   // Yellow
+          else if (remPercent > 0) cabinColor = '#f97316';    // Orange
+          else cabinColor = '#ef4444';                        // Bright Red
+        }
+
         // For the row class, we distinguish between locked due to timeout and locked due to both fields filled
         // Timeout-lock only applies to rows that were explicitly committed (user.isLocked === true).
         // An uncommitted row (still being filled) must stay fully editable regardless of clock time.
@@ -2299,8 +2310,13 @@ export default function ClickDashboard() {
               readOnly={isLockedByTimeout}
               tabIndex={0}
               title={isLockedByTimeout ? 'Session expired — cabin locked' : 'Click to change cabin number'}
-              className={`bg-transparent text-center text-sm font-bold focus:outline-none placeholder-slate-700/50 w-full border-b ${isLockedByTimeout ? 'text-zinc-600 border-transparent' : isCabinInvalid ? 'border-red-500 text-red-400 animate-pulse' : isEntryLocked ? 'border-white/20 text-slate-200 hover:border-white/35 focus:border-white/50' : 'border-white/5 hover:border-white/25 focus:border-white/30'}`}
-              style={{ cursor: isLockedByTimeout ? 'not-allowed' : 'text' }}
+              className={`bg-transparent text-center font-black focus:outline-none placeholder-slate-700/50 w-full border-b ${isLockedByTimeout ? 'text-zinc-600 border-transparent' : isCabinInvalid ? 'border-red-500 text-red-400 animate-pulse' : 'border-white/5 hover:border-white/25 focus:border-white/30'}`}
+              style={{ 
+                cursor: isLockedByTimeout ? 'not-allowed' : 'text',
+                fontSize: `${serialSize}px`,
+                color: isLockedByTimeout ? '#52525b' : cabinColor,
+                textShadow: !isLockedByTimeout ? `0 0 8px ${cabinColor}44` : 'none'
+              }}
               placeholder="#"
               value={user.cabinNumber}
               autoComplete="one-time-code"
@@ -2394,24 +2410,28 @@ export default function ClickDashboard() {
                 // DEAD: zero/invalid duration OR session expired (overdueMinutes >= 0)
                 (totalSessionMins > 0 && overdueMinutes < 0) ? (
                   <span
-                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none animate-pulse px-1.5 py-0.5 rounded border border-emerald-500/30 bg-black/20"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none px-1.5 py-0.5 rounded border bg-black/40 flex items-center justify-center"
                     style={{
-                      color: '#22c55e',
+                      color: cabinColor,
+                      borderColor: `${cabinColor}33`,
                       opacity: 1,
-                      textShadow: '0 0 8px rgba(34,197,94,0.4)',
+                      textShadow: `0 0 8px ${cabinColor}66`,
                       WebkitFontSmoothing: 'antialiased',
                       textRendering: 'optimizeLegibility',
                       WebkitBackfaceVisibility: 'hidden',
                       transform: 'translateY(-50%) translateZ(0)',
                       backdropFilter: 'blur(4px)',
                       zIndex: 99,
+                      minWidth: '68px',
+                      textAlign: 'center'
                     }}
                   >{formatCountdown((timeRemainingMinutes * 60) - now.getSeconds())}</span>
                 ) : (
                   <span
-                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none px-1.5 py-0.5 rounded border border-red-500/30 bg-black/20"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none px-1.5 py-0.5 rounded border bg-black/40 flex items-center justify-center"
                     style={{
                       color: overdueMinutes >= 0 && totalSessionMins > 0 ? '#ef4444' : '#dc2626',
+                      borderColor: overdueMinutes >= 0 && totalSessionMins > 0 ? '#ef444433' : '#dc262633',
                       opacity: 1,
                       textShadow: overdueMinutes >= 0 && totalSessionMins > 0 ? '0 0 8px rgba(239,68,68,0.4)' : 'none',
                       WebkitFontSmoothing: 'antialiased',
@@ -2420,6 +2440,8 @@ export default function ClickDashboard() {
                       transform: 'translateY(-50%) translateZ(0)',
                       backdropFilter: 'blur(4px)',
                       zIndex: 99,
+                      minWidth: '68px',
+                      textAlign: 'center'
                     }}
                   >{overdueMinutes >= 0 && totalSessionMins > 0 ? 'TIME UP' : 'DEAD'}</span>
                 )
