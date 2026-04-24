@@ -934,7 +934,7 @@ export default function ClickDashboard() {
   // Single consolidated timer at 30s — row time-checks use new Date() directly,
   // so this only triggers the minimal re-renders needed for warning animations.
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000);
+    const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -990,7 +990,7 @@ export default function ClickDashboard() {
   // Minute-precise LIVE/DEAD: parses times with AM/PM into absolute minutes-from-midnight,
   // then compares elapsed vs total session duration against the real clock.
   // Positive return = overdue (DEAD), negative = still live.
-  const getOverdueMinutes = useCallback((timeInStr: string, timeOutStr: string, inPeriod: 'AM'|'PM' = 'AM', outPeriod: 'AM'|'PM' = 'AM') => {
+  const getOverdueMinutes = useCallback((timeInStr: string, timeOutStr: string, inPeriod: 'AM'|'PM' = 'AM', outPeriod: 'AM'|'PM' = 'AM', nowDate: Date = new Date()) => {
     const startMins = parseTimeToMinutes(timeInStr, inPeriod);
     const endMins   = parseTimeToMinutes(timeOutStr, outPeriod);
     if (startMins === null || endMins === null) return -9999;
@@ -1001,8 +1001,7 @@ export default function ClickDashboard() {
     if (totalMins === 0) return -9999; // same in/out = no real session, treat as LIVE
 
     // Real clock in minutes from midnight
-    const now = new Date();
-    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const nowMins = nowDate.getHours() * 60 + nowDate.getMinutes();
 
     // Elapsed since session start; wrap around midnight if needed
     let elapsed = nowMins - startMins;
@@ -1012,7 +1011,7 @@ export default function ClickDashboard() {
   }, []);
 
   // Returns minutes remaining in session — same logic inverted.
-  const getTimeRemainingMinutes = (timeInStr: string, timeOutStr: string, inPeriod: 'AM'|'PM' = 'AM', outPeriod: 'AM'|'PM' = 'AM') => {
+  const getTimeRemainingMinutes = (timeInStr: string, timeOutStr: string, inPeriod: 'AM'|'PM' = 'AM', outPeriod: 'AM'|'PM' = 'AM', nowDate: Date = new Date()) => {
     const startMins = parseTimeToMinutes(timeInStr, inPeriod);
     const endMins   = parseTimeToMinutes(timeOutStr, outPeriod);
     if (startMins === null || endMins === null) return 9999;
@@ -1021,8 +1020,7 @@ export default function ClickDashboard() {
     if (totalMins < 0) totalMins += 720;
     if (totalMins === 0) return 9999; // no session duration
 
-    const now = new Date();
-    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const nowMins = nowDate.getHours() * 60 + nowDate.getMinutes();
 
     let elapsed = nowMins - startMins;
     if (elapsed < 0) elapsed += 1440;
@@ -1080,6 +1078,17 @@ export default function ClickDashboard() {
     if (h === 0) return `${m}m`;
     if (m === 0) return `${h}h`;
     return `${h}h ${m}m`;
+  };
+
+  const formatCountdown = (totalSeconds: number) => {
+    if (totalSeconds <= 0) return "00:00:00";
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    if (h > 0) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   const getCurrentData = (date = currentDate, day = selectedDay) => {
@@ -2339,35 +2348,34 @@ export default function ClickDashboard() {
                 // DEAD: zero/invalid duration OR session expired (overdueMinutes >= 0)
                 (totalSessionMins > 0 && overdueMinutes < 0) ? (
                   <span
-                    className="absolute right-0.5 top-0 text-[8px] font-black leading-none pointer-events-none select-none animate-pulse"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none animate-pulse px-1.5 py-0.5 rounded border border-emerald-500/30 bg-black/20"
                     style={{
                       color: '#22c55e',
                       opacity: 1,
-                      textShadow: '1px 1px 0px rgba(0,0,0,0.9)',
+                      textShadow: '0 0 8px rgba(34,197,94,0.4)',
                       WebkitFontSmoothing: 'antialiased',
                       textRendering: 'optimizeLegibility',
                       WebkitBackfaceVisibility: 'hidden',
-                      transform: 'translateZ(0)',
-                      backdropFilter: 'none',
+                      transform: 'translateY(-50%) translateZ(0)',
+                      backdropFilter: 'blur(4px)',
                       zIndex: 99,
                     }}
-                  >● LIVE</span>
+                  >{formatCountdown((timeRemainingMinutes * 60) - now.getSeconds())}</span>
                 ) : (
                   <span
-                    className="absolute right-0.5 top-0 text-[8px] font-black leading-none pointer-events-none select-none"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-sm font-mono font-bold leading-none pointer-events-none select-none px-1.5 py-0.5 rounded border border-red-500/30 bg-black/20"
                     style={{
-                      color: '#dc2626',
+                      color: overdueMinutes >= 0 && totalSessionMins > 0 ? '#ef4444' : '#dc2626',
                       opacity: 1,
-                      fontWeight: 900,
-                      textShadow: '1px 1px 0px rgba(0,0,0,0.9)',
+                      textShadow: overdueMinutes >= 0 && totalSessionMins > 0 ? '0 0 8px rgba(239,68,68,0.4)' : 'none',
                       WebkitFontSmoothing: 'antialiased',
                       textRendering: 'optimizeLegibility',
                       WebkitBackfaceVisibility: 'hidden',
-                      transform: 'translateZ(0)',
-                      backdropFilter: 'none',
+                      transform: 'translateY(-50%) translateZ(0)',
+                      backdropFilter: 'blur(4px)',
                       zIndex: 99,
                     }}
-                  >● DEAD</span>
+                  >{overdueMinutes >= 0 && totalSessionMins > 0 ? 'TIME UP' : 'DEAD'}</span>
                 )
               )}
 
